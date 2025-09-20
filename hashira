@@ -1,0 +1,104 @@
+import java.io.*;
+import java.math.BigInteger;
+import java.util.*;
+
+public class Catalog {
+
+    // Decode a value from string with given base
+    public static BigInteger decodeValue(String value, int base) {
+        return new BigInteger(value, base);
+    }
+
+    // Lagrange interpolation to get constant term (c) at x = 0
+    public static BigInteger lagrangeConstantTerm(List<Integer> xVals, List<BigInteger> yVals, int k) {
+        BigInteger c = BigInteger.ZERO;
+        for (int i = 0; i < k; i++) {
+            BigInteger term = yVals.get(i);
+            for (int j = 0; j < k; j++) {
+                if (i != j) {
+                    BigInteger num = BigInteger.valueOf(-xVals.get(j));
+                    BigInteger den = BigInteger.valueOf(xVals.get(i) - xVals.get(j));
+                    term = term.multiply(num).divide(den);
+                }
+            }
+            c = c.add(term);
+        }
+        return c;
+    }
+
+    public static void main(String[] args) {
+        try {
+            BufferedReader br = new BufferedReader(new FileReader("input1.json")); // change to your filename
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) {
+                sb.append(line.trim());
+            }
+            String json = sb.toString();
+
+            // Safely extract n and k
+            int n = Integer.parseInt(json.replaceAll(".*\"n\"\\s*:\\s*(\\d+).*", "$1"));
+            int k = Integer.parseInt(json.replaceAll(".*\"k\"\\s*:\\s*(\\d+).*", "$1"));
+
+            // Map to store roots by x
+            TreeMap<Integer, BigInteger> rootMap = new TreeMap<>();
+
+            // Find each root block by pattern: "<number>":{ ... }
+            int idx = 0;
+            while (true) {
+                int keyStart = json.indexOf("\"", idx);
+                if (keyStart == -1) break;
+                int keyEnd = json.indexOf("\"", keyStart+1);
+                if (keyEnd == -1) break;
+                String keyStr = json.substring(keyStart+1, keyEnd);
+                int x;
+                try {
+                    x = Integer.parseInt(keyStr);
+                } catch (NumberFormatException ne) {
+                    idx = keyEnd+1;
+                    continue; // skip non-root keys
+                }
+                int objStart = json.indexOf("{", keyEnd);
+                int objEnd = json.indexOf("}", objStart);
+                if (objStart == -1 || objEnd == -1) break;
+                String obj = json.substring(objStart+1, objEnd);
+
+                // extract base
+                int baseIdx = obj.indexOf("\"base\"");
+                int baseColon = obj.indexOf(":", baseIdx);
+                int baseComma = obj.indexOf(",", baseColon);
+                String baseStr = obj.substring(baseColon+1, baseComma).replace("\"", "").trim();
+                int base = Integer.parseInt(baseStr);
+
+                // extract value
+                int valueIdx = obj.indexOf("\"value\"");
+                int valueColon = obj.indexOf(":", valueIdx);
+                String valueStr = obj.substring(valueColon+1).replace("\"", "").replace(",", "").trim();
+
+                // decode value using BigInteger
+                BigInteger y = decodeValue(valueStr, base);
+                rootMap.put(x, y);
+
+                idx = objEnd + 1;
+            }
+
+            // Sort by x ascending and pick first k roots
+            List<Integer> sortedX = new ArrayList<>(rootMap.keySet());
+            List<BigInteger> sortedY = new ArrayList<>();
+            for (Integer xi : sortedX) {
+                sortedY.add(rootMap.get(xi));
+            }
+
+            // Use only the first k roots
+            sortedX = sortedX.subList(0, k);
+            sortedY = sortedY.subList(0, k);
+
+            // Compute and print c
+            BigInteger secret = lagrangeConstantTerm(sortedX, sortedY, k);
+            System.out.println(secret);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+}
